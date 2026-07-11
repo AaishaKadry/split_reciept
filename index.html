@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Split Receipt — Split the Bill Calculator</title>
+<meta name="description" content="Split any bill fairly between friends — with tip, tax, and rounding, laid out like a real receipt." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #FDFBF3;
+    --paper-shadow: #E8E4D6;
+    --ink: #211E1A;
+    --ink-light: #746F63;
+    --ink-faint: #B7B1A2;
+    --stamp-red: #B5342B;
+    --line: #D8D2C2;
+    --focus: #1F5FA8;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #EDEAE0;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(0,0,0,0.02), transparent 40%),
+      radial-gradient(circle at 80% 80%, rgba(0,0,0,0.02), transparent 40%);
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--ink);
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 16px 80px;
+  }
+
+  .receipt {
+    width: 100%;
+    max-width: 420px;
+    background: var(--paper);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.03), 0 20px 40px -20px rgba(30,25,15,0.35);
+    padding: 36px 30px 40px;
+    position: relative;
+  }
+
+  .receipt::before,
+  .receipt::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 14px;
+    background:
+      linear-gradient(135deg, var(--paper) 50%, transparent 50%) 0 0 / 14px 14px repeat-x,
+      linear-gradient(-135deg, var(--paper) 50%, transparent 50%) 0 0 / 14px 14px repeat-x;
+  }
+  .receipt::before { top: -13px; transform: rotate(180deg); }
+  .receipt::after { bottom: -13px; }
+
+  .brand-row {
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .brand-row .glyph {
+    font-size: 22px;
+    letter-spacing: 6px;
+  }
+  h1 {
+    font-family: 'Special Elite', 'IBM Plex Mono', monospace;
+    font-size: 26px;
+    text-align: center;
+    letter-spacing: 1px;
+    margin: 6px 0 2px;
+    font-weight: 400;
+  }
+  .tagline {
+    text-align: center;
+    font-size: 11px;
+    color: var(--ink-light);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+
+  .tear-rule {
+    border: none;
+    border-top: 1px dashed var(--line);
+    margin: 18px 0;
+  }
+
+  .field {
+    margin-bottom: 16px;
+  }
+  .field label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--ink-light);
+    margin-bottom: 6px;
+  }
+  .amount-input {
+    display: flex;
+    align-items: center;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 6px;
+  }
+  .amount-input select {
+    border: none;
+    background: transparent;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-right: 6px;
+    cursor: pointer;
+  }
+  .amount-input input[type="number"] {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--ink);
+    width: 100%;
+    outline: none;
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 6px;
+  }
+  .stepper button {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    cursor: pointer;
+  }
+  .stepper button:active { background: var(--stamp-red); }
+  .stepper input {
+    flex: 1;
+    text-align: center;
+    border: none;
+    background: transparent;
+    font-size: 22px;
+    font-weight: 600;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--ink);
+    outline: none;
+    -moz-appearance: textfield;
+  }
+  .stepper input::-webkit-outer-spin-button,
+  .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  .chip-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    border: 1px solid var(--ink);
+    background: transparent;
+    padding: 7px 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .chip.active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .chip:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .custom-tip {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .custom-tip input {
+    width: 70px;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    padding: 4px 0;
+    outline: none;
+  }
+  .custom-tip span { font-size: 13px; color: var(--ink-light); }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--ink-light);
+  }
+  .toggle-row label { margin: 0; }
+  .switch {
+    position: relative;
+    width: 38px;
+    height: 20px;
+    display: inline-block;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .track {
+    position: absolute; inset: 0;
+    background: var(--ink-faint);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .switch .track::before {
+    content: "";
+    position: absolute;
+    height: 14px; width: 14px;
+    left: 3px; top: 3px;
+    background: var(--paper);
+    transition: transform 0.15s;
+  }
+  .switch input:checked + .track { background: var(--ink); }
+  .switch input:checked + .track::before { transform: translateX(18px); }
+
+  .ledger {
+    margin-top: 22px;
+  }
+  .ledger-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    padding: 5px 0;
+    color: var(--ink-light);
+  }
+  .ledger-row .val { color: var(--ink); font-weight: 500; }
+
+  .grand-total {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 2px solid var(--ink);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .grand-total .label {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--ink-light);
+  }
+  .grand-total .val {
+    font-size: 24px;
+    font-weight: 700;
+  }
+
+  .per-person {
+    margin-top: 20px;
+    text-align: center;
+    background: var(--paper-shadow);
+    padding: 18px 12px;
+    position: relative;
+  }
+  .per-person .label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-light);
+  }
+  .per-person .val {
+    font-family: 'Special Elite', monospace;
+    font-size: 38px;
+    color: var(--stamp-red);
+    margin-top: 4px;
+    line-height: 1;
+  }
+  .per-person .sub {
+    font-size: 11px;
+    color: var(--ink-light);
+    margin-top: 6px;
+  }
+
+  .barcode {
+    margin: 26px 0 4px;
+    height: 34px;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .barcode span {
+    background: var(--ink);
+    flex: 0 0 auto;
+  }
+
+  .stamp-btn {
+    display: block;
+    width: 100%;
+    text-align: center;
+    text-decoration: none;
+    font-family: 'Special Elite', monospace;
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: var(--stamp-red);
+    border: 2px solid var(--stamp-red);
+    padding: 10px 12px;
+    transform: rotate(-1.2deg);
+    margin-top: 18px;
+    transition: transform 0.15s, background 0.15s, color 0.15s;
+  }
+  .stamp-btn:hover {
+    background: var(--stamp-red);
+    color: var(--paper);
+    transform: rotate(-1.2deg) scale(1.02);
+  }
+
+  .credit {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--ink-light);
+    margin-top: 22px;
+    line-height: 1.6;
+  }
+  .credit strong { color: var(--ink); }
+  .credit a { color: var(--ink-light); }
+
+  footer {
+    max-width: 420px;
+    text-align: center;
+    font-size: 11px;
+    color: #9A9587;
+    margin-top: 26px;
+    line-height: 1.6;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="receipt" role="main">
+  <div class="brand-row"><span class="glyph">✂ · · · · · ✂</span></div>
+  <h1>Split Receipt</h1>
+  <div class="tagline">Fair splits, down to the last coin</div>
+
+  <hr class="tear-rule" />
+
+  <div class="field">
+    <label for="billAmount">Bill total</label>
+    <div class="amount-input">
+      <select id="currency" aria-label="Currency">
+        <option value="₹" selected>₹</option>
+        <option value="$">$</option>
+        <option value="€">€</option>
+        <option value="£">£</option>
+      </select>
+      <input type="number" id="billAmount" inputmode="decimal" min="0" step="0.01" placeholder="0.00" />
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="peopleCount">Number of people</label>
+    <div class="stepper">
+      <button type="button" id="dec" aria-label="Decrease number of people">−</button>
+      <input type="number" id="peopleCount" min="1" step="1" value="2" />
+      <button type="button" id="inc" aria-label="Increase number of people">+</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Tip</label>
+    <div class="chip-row" id="tipChips">
+      <button type="button" class="chip" data-tip="0">0%</button>
+      <button type="button" class="chip active" data-tip="10">10%</button>
+      <button type="button" class="chip" data-tip="15">15%</button>
+      <button type="button" class="chip" data-tip="20">20%</button>
+      <button type="button" class="chip" data-tip="custom">Other</button>
+    </div>
+    <div class="custom-tip" id="customTipWrap" style="display:none;">
+      <input type="number" id="customTip" min="0" step="1" placeholder="0" />
+      <span>%</span>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Tax</label>
+    <div class="custom-tip" style="margin-top:0;">
+      <input type="number" id="taxRate" min="0" step="0.1" value="0" />
+      <span>%</span>
+    </div>
+  </div>
+
+  <div class="field toggle-row">
+    <label for="roundUp">Round up each share</label>
+    <span class="switch">
+      <input type="checkbox" id="roundUp" />
+      <span class="track"></span>
+    </span>
+  </div>
+
+  <div class="ledger">
+    <div class="ledger-row"><span>Subtotal</span><span class="val" id="outSubtotal">₹0.00</span></div>
+    <div class="ledger-row"><span>Tax</span><span class="val" id="outTax">₹0.00</span></div>
+    <div class="ledger-row"><span>Tip</span><span class="val" id="outTip">₹0.00</span></div>
+    <div class="grand-total">
+      <span class="label">Grand total</span>
+      <span class="val" id="outTotal">₹0.00</span>
+    </div>
+  </div>
+
+  <div class="per-person">
+    <div class="label">Each person pays</div>
+    <div class="val" id="outPerPerson">₹0.00</div>
+    <div class="sub" id="outSplitNote">split 2 ways</div>
+  </div>
+
+  <div class="barcode" id="barcode" aria-hidden="true"></div>
+
+  <a class="stamp-btn" href="https://digitalheroesco.com" target="_blank" rel="noopener">Built for Digital Heroes</a>
+
+  <div class="credit">
+    Made by <strong>Aaisha Kadry</strong><br />
+    <a href="mailto:aaishakadry@gmail.com">aaishakadry@gmail.com</a>
+  </div>
+</div>
+
+<footer>
+  No sign-up, no data stored — every number stays on your device.
+</footer>
+
+<script>
+  const billInput = document.getElementById('billAmount');
+  const currencySelect = document.getElementById('currency');
+  const peopleInput = document.getElementById('peopleCount');
+  const decBtn = document.getElementById('dec');
+  const incBtn = document.getElementById('inc');
+  const tipChips = document.querySelectorAll('#tipChips .chip');
+  const customTipWrap = document.getElementById('customTipWrap');
+  const customTipInput = document.getElementById('customTip');
+  const taxInput = document.getElementById('taxRate');
+  const roundUpToggle = document.getElementById('roundUp');
+
+  const outSubtotal = document.getElementById('outSubtotal');
+  const outTax = document.getElementById('outTax');
+  const outTip = document.getElementById('outTip');
+  const outTotal = document.getElementById('outTotal');
+  const outPerPerson = document.getElementById('outPerPerson');
+  const outSplitNote = document.getElementById('outSplitNote');
+  const barcode = document.getElementById('barcode');
+
+  let activeTip = 10;
+
+  function buildBarcode() {
+    barcode.innerHTML = '';
+    const bars = 34;
+    for (let i = 0; i < bars; i++) {
+      const bar = document.createElement('span');
+      const w = [2, 3, 4, 5][Math.floor(Math.random() * 4)];
+      bar.style.width = w + 'px';
+      barcode.appendChild(bar);
+    }
+  }
+
+  function fmt(n) {
+    const c = currencySelect.value;
+    if (!isFinite(n)) n = 0;
+    return c + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function calculate() {
+    const bill = parseFloat(billInput.value) || 0;
+    let people = parseInt(peopleInput.value, 10) || 1;
+    if (people < 1) { people = 1; peopleInput.value = 1; }
+
+    const taxRate = parseFloat(taxInput.value) || 0;
+    const tipRate = activeTip === 'custom'
+      ? (parseFloat(customTipInput.value) || 0)
+      : activeTip;
+
+    const tax = bill * (taxRate / 100);
+    const tip = bill * (tipRate / 100);
+    const total = bill + tax + tip;
+    let perPerson = total / people;
+
+    if (roundUpToggle.checked) {
+      perPerson = Math.ceil(perPerson * 100) / 100;
+    }
+
+    outSubtotal.textContent = fmt(bill);
+    outTax.textContent = fmt(tax);
+    outTip.textContent = fmt(tip);
+    outTotal.textContent = fmt(total);
+    outPerPerson.textContent = fmt(perPerson);
+    outSplitNote.textContent = 'split ' + people + (people === 1 ? ' way' : ' ways') +
+      (roundUpToggle.checked ? ' · rounded up' : '');
+  }
+
+  tipChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      tipChips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      const tipVal = chip.getAttribute('data-tip');
+      if (tipVal === 'custom') {
+        activeTip = 'custom';
+        customTipWrap.style.display = 'flex';
+        customTipInput.focus();
+      } else {
+        activeTip = parseFloat(tipVal);
+        customTipWrap.style.display = 'none';
+      }
+      calculate();
+    });
+  });
+
+  decBtn.addEventListener('click', () => {
+    peopleInput.value = Math.max(1, (parseInt(peopleInput.value, 10) || 1) - 1);
+    calculate();
+  });
+  incBtn.addEventListener('click', () => {
+    peopleInput.value = (parseInt(peopleInput.value, 10) || 1) + 1;
+    calculate();
+  });
+
+  [billInput, peopleInput, customTipInput, taxInput].forEach(el => {
+    el.addEventListener('input', calculate);
+  });
+  currencySelect.addEventListener('change', calculate);
+  roundUpToggle.addEventListener('change', calculate);
+
+  buildBarcode();
+  calculate();
+</script>
+
+</body>
+</html>
